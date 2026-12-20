@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { allItems, COLLECTIONS, inCollection, MAIL, product, type Product, type Variant } from "@/lib/catalog";
+import { CUSTOM, poster, type CustomId } from "@/lib/design";
 import { money } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { Img, To, useGo, usePlatform, useT } from "./platform";
@@ -18,8 +19,10 @@ export function Card({ p, v, eager }: { p: Product; v: Variant; eager?: boolean 
   );
 }
 
+const SHOP = { name: { nl: "Shop", en: "Shop" }, intro: { nl: "Alles van IIBXNG op één plek.", en: "Everything by IIBXNG in one place." } };
+/** id "all" is het complete overzicht achter Shop in de hoofdnavigatie. */
 export function Listing({ id }: { id: string }) {
-  const c = COLLECTIONS.find((x) => x.id === id)!, { t, l } = useT(), base = useMemo(() => inCollection(id), [id]);
+  const c = COLLECTIONS.find((x) => x.id === id) ?? SHOP, { t, l } = useT(), base = useMemo(() => (id === "all" ? allItems() : inCollection(id)), [id]);
   const [f, setF] = useState({ color: "", size: "", type: "", stock: false, max: 0, sort: "rec" });
   const uniq = (a: string[]) => [...new Set(a)], top = Math.ceil(Math.max(0, ...base.map((x) => x.p.cents)) / 100), low = Math.floor(Math.min(...base.map((x) => x.p.cents)) / 100);
   const list = base.filter(({ p, v }) => (!f.color || v.color[l] === f.color) && (!f.size || (p.inStock && p.sizes.includes(f.size))) && (!f.type || p.type[l] === f.type) && (!f.stock || p.inStock) && (!f.max || p.cents <= f.max * 100))
@@ -31,6 +34,7 @@ export function Listing({ id }: { id: string }) {
     <div className="wrap page">
       <Crumbs items={[{ label: c.name[l] }]} />
       <header className="title"><h1>{c.name[l]}</h1><p>{c.intro[l]}</p></header>
+      {id !== "limited" && <nav className="chips" aria-label={t.shop}><ul><li><To r={{ k: "page", id: "shop" }} aria-current={id === "all" ? "page" : undefined}>{t.shopAll}</To></li>{COLLECTIONS.map((x) => <li key={x.id}><To r={{ k: "col", id: x.id }} aria-current={x.id === id ? "page" : undefined}>{x.name[l]}</To></li>)}</ul></nav>}
       {!base.length ? (
         <section className="soon"><h2>{t.emptyCol}</h2><p>{t.emptyColText}</p><p className="btns"><a className="btn" href={`mailto:${MAIL}?subject=${encodeURIComponent(c.name[l])}`}>{t.mailUs}</a><To className="btn ghost" r={{ k: "page", id: "gyms" }}>{t.gyms}</To></p><p className="small">{MAIL}</p></section>
       ) : (<>
@@ -45,13 +49,14 @@ export function Listing({ id }: { id: string }) {
           : <div className="soon"><p>{t.noMatch}</p></div>}
         {dirty ? <button className="btn ghost" onClick={() => setF({ color: "", size: "", type: "", stock: false, max: 0, sort: f.sort })}>{t.reset}</button> : null}
       </>)}
-      {id === "gloves" && <LabBanner />}
+      {LABS[id] && <LabBanner id={LABS[id]} />}
     </div>
   );
 }
-export function LabBanner() {
-  const { t, nl } = useT();
-  return <section className="labcta"><div><h2>{nl ? "Liever je eigen kleuren?" : "Want your own colours?"}</h2><p>{nl ? "Kies per onderdeel een kleur en afwerking, zet je naam op de pols en bekijk het resultaat rondom in 3D." : "Pick a colour and finish for every part, put your name on the wrist and view the result from all sides in 3D."}</p><To className="btn light" r={{ k: "page", id: "lab" }}>{t.design}</To></div><Img name="lab-black" alt={nl ? "3D-model van een zwart-roze custom bokshandschoen" : "3D model of a black and pink custom boxing glove"} /></section>;
+const LABS: Record<string, CustomId> = { all: "gloves", boxing: "gloves", gloves: "gloves", shorts: "shorts", competition: "shirt", tracksuits: "tracksuit", jackets: "varsity", apparel: "tracksuit" };
+export function LabBanner({ id = "gloves" }: { id?: CustomId }) {
+  const { l, nl } = useT(), c = CUSTOM[id];
+  return <section className="labcta"><div><h2>{nl ? "Liever je eigen kleuren?" : "Want your own colours?"}</h2><p>{nl ? "Kies per onderdeel een kleur en afwerking, voeg je naam en logo toe en bekijk het resultaat rondom in 3D." : "Pick a colour and finish for every part, add your name and logo, and view the result from all sides in 3D."}</p><To className="btn light" r={{ k: "lab", id }}>{nl ? `Ontwerp je ${c.one.nl.replace("Custom ", "")}` : `Design your ${c.one.en.replace("Custom ", "")}`}</To></div><Img name={poster(id, "black")} alt={c.one[l]} /></section>;
 }
 
 export function ProductPage({ id, v: vid }: { id: string; v?: string }) {

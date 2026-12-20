@@ -1,4 +1,4 @@
-# IIBXNG webshop 2.0, fase 1
+# IIBXNG webshop 2.0
 
 Next.js 16, React 19, Three.js. Nederlands en Engels. Alles wordt statisch gegenereerd, het 3D-model laadt alleen in het Custom Lab.
 
@@ -29,17 +29,19 @@ Zet deze map in een GitHub-repo en importeer die in Vercel, of draai `npx vercel
 | `src/lib/store.tsx` | Winkelwagen, bewaarde ontwerpen en testbestellingen (in de browser) |
 | `src/lib/seo.ts` | Titels, omschrijvingen en structured data |
 | `src/lab/` | 3D-weergave, kleurkiezer, upload en editor |
+| `src/ui/Mine.tsx` | Mijn ontwerpen: 360-weergave, bewerken, dupliceren, bestellen |
+| `tools/build_apparel.py` | Bouwt broekje, trainingspak, shirt en varsity jacket |
 | `tools/build_glove.py` | Bouwt het demonstratiemodel; daarna `tools/compress_glb.mjs` |
 | `supabase/migrations/0001_init.sql` | Databaseschema met rollen en toegangsregels, nog nergens uitgevoerd |
 
 ## Nog in te vullen voor livegang
 
 - Foto's in `public/img` zijn schermopnames van de huidige site; `src/ui/logo.ts` is overgetrokken.
-- `RATES` en `PALETTE` in `src/lib/design.ts` zijn voorbeelden. `ZONE_CM` is gemeten op het demomodel.
+- `CUSTOM` (basisprijzen, maten, materialen), `RATES` en `PALETTE` in `src/lib/design.ts` zijn voorbeelden. De zonebreedtes zijn gemeten op de demomodellen.
 - De checkout simuleert een betaling. Een echte checkout moet prijzen op de server berekenen.
 - Uploads worden in de browser gecontroleerd. De server moet dat herhalen zodra bestanden worden opgeslagen.
 - Voorwaarden, privacyverklaring en cookiebeleid ontbreken.
 
-## Een productiegetrouw 3D-model aansluiten
+## Een productiegetrouw 3D-model of nieuw product toevoegen
 
-Lever een GLB met de meshnamen `top, thumb, palm, wrist, cuff, piping, stitch, laces, strap, lining` en de drukzones `zone_hand, zone_wrist, zone_thumb` (UV 0-1). Vervang `public/models/glove-demo.glb` en pas `ZONE_CM` aan.
+Elk product staat als één regel in `CUSTOM` in `src/lib/design.ts`. Lever een GLB waarvan de meshnamen gelijk zijn aan de sleutels onder `parts`, met drukzones `zone_<naam>` (UV 0-1), zet hem in `public/models` en pas de regel aan. Customize, Mijn ontwerpen, winkelwagen en productiebon volgen vanzelf.

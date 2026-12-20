@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { LEATHER, ZONES, type Design, type El, type Part, type Zone } from "@/lib/design";
+import { CUSTOM, type CustomId, type Design, type El, type Part, type Zone } from "@/lib/design";
 import { LOGO } from "@/ui/logo";
 
 export type View = "front" | "back" | "thumb" | "side" | "top";
@@ -33,7 +33,7 @@ function leather(mat: THREE.MeshPhysicalMaterial, freq: number, amp: number) {
   return mat;
 }
 
-export class GloveScene {
+export class ProductScene {
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
@@ -50,7 +50,11 @@ export class GloveScene {
   private job = 0;
   private reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private canvas: HTMLCanvasElement, private opt: { flags: (c: string) => string; onPick?: (p: Part | Zone) => void }) {
+  private def;
+  private spin = false;
+
+  constructor(private canvas: HTMLCanvasElement, private product: CustomId, private opt: { flags: (c: string) => string; onPick?: (p: Part | Zone, zone: boolean) => void }) {
+    this.def = CUSTOM[product];
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
     this.r.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.75 : 2));
     this.r.toneMapping = THREE.NeutralToneMapping;
@@ -63,11 +67,11 @@ export class GloveScene {
     const fill = new THREE.DirectionalLight("#ffffff", 0.5); fill.position.set(-3, 0.5, 3);
     this.scene.add(key, rim, fill);
     this.ctl = new OrbitControls(this.cam, canvas);
-    Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 3.2, maxDistance: 10, rotateSpeed: 0.85 });
-    this.ctl.target.set(0.05, -0.28, -0.08);
+    Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: this.def.cam[0] * 0.48, maxDistance: this.def.cam[0] * 1.5, rotateSpeed: 0.85 });
+    this.ctl.target.set(product === "gloves" ? 0.05 : 0, this.def.cam[1], product === "gloves" ? -0.08 : 0);
     this.cam.position.copy(this.place("front"));
     this.ctl.addEventListener("change", this.kick);
-    this.ctl.addEventListener("start", () => { this.fly = null; });
+    this.ctl.addEventListener("start", () => { this.fly = null; this.spin = false; });
     canvas.style.touchAction = "none";
     let sx = 0, sy = 0;
     canvas.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; });
@@ -90,9 +94,9 @@ export class GloveScene {
       this.meshes[name] = m;
       if (name.startsWith("zone_")) {
         const z = name.slice(5) as Zone;
-        const cv = document.createElement("canvas"); cv.width = cv.height = z === "thumb" ? TEX / 2 : TEX;
+        const cv = document.createElement("canvas"); cv.width = z === "thumb" ? TEX / 2 : TEX; cv.height = Math.round(cv.width * (this.def.zones[z]?.aspect ?? 1));
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
-        m.material = new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+        m.material = new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, roughness: this.product === "gloves" ? 0.42 : 0.8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
         m.renderOrder = 2;
         this.zones[z] = { cv, tex, mesh: m };
       } else m.material = this.material(name);
@@ -103,6 +107,14 @@ export class GloveScene {
   }
 
   private material(n: string) {
+    if (this.product !== "gloves") {
+      if (n === "zip" || n === "snaps") return new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.34 });
+      if (n === "stitch") return new THREE.MeshPhysicalMaterial({ roughness: 0.75 });
+      if (this.product === "varsity" && n.startsWith("sleeve")) return leather(new THREE.MeshPhysicalMaterial({ roughness: 0.55, side: THREE.DoubleSide }), 34, 0.0011);
+      // stof: wol is grof en dof, sportstof fijn geweven
+      const wool = this.product === "varsity";
+      return leather(new THREE.MeshPhysicalMaterial({ roughness: 0.9, sheen: wool ? 0.35 : 0.12, sheenRoughness: 0.6, side: THREE.DoubleSide }), wool ? 70 : 95, wool ? 0.0012 : 0.0004);
+    }
     if (n === "core") return new THREE.MeshStandardMaterial({ color: "#070707", roughness: 1 });
     if (n === "eyelets") return new THREE.MeshStandardMaterial({ color: "#c9c9c9", metalness: 0.9, roughness: 0.3 });
     if (n === "placket") return new THREE.MeshStandardMaterial({ color: "#0b0b0b", roughness: 0.9, side: THREE.DoubleSide });
@@ -119,11 +131,12 @@ export class GloveScene {
       const p = d.parts[key];
       if (!p) continue;
       mat.color.set(p.hex);
-      if (LEATHER.includes(key)) {
-        const f = p.finish;
-        mat.metalness = f === "metallic" ? 0.62 : 0;
-        mat.roughness = f === "matte" ? 0.66 : f === "gloss" ? 0.34 : 0.36;
-        mat.clearcoat = f === "gloss" ? 0.45 : 0; mat.clearcoatRoughness = 0.28;
+      if (this.def.fin.includes(key)) {
+        const f = p.finish, cloth = this.product !== "gloves" && !(this.product === "varsity");
+        mat.metalness = f === "metallic" ? 0.62 : cloth && f === "gloss" ? 0.12 : 0;
+        if (cloth) mat.sheen = f === "gloss" ? 0 : 0.12;
+        mat.roughness = f === "matte" ? (cloth ? 0.86 : 0.66) : f === "gloss" ? (cloth ? 0.4 : 0.34) : 0.36;
+        if (!cloth) { mat.clearcoat = f === "gloss" ? 0.45 : 0; mat.clearcoatRoughness = 0.28; }
         if (d.material === "microfiber") mat.roughness = Math.min(1, mat.roughness + 0.08);
       }
     }
@@ -144,7 +157,7 @@ export class GloveScene {
 
   private async drawZones() {
     const d = this.design, job = ++this.job;
-    if (!d || !this.zones.hand) return;
+    if (!d || !Object.keys(this.zones).length) return;
     await Promise.all(d.els.filter((e) => e.kind === "text" || e.kind === "patch").map((e) => document.fonts.load(`64px "${e.kind === "patch" ? "Alfa Slab One" : e.font}"`, e.text || "A").catch(() => {})));
     const pics = new Map<string, HTMLImageElement>();
     await Promise.all(d.els.map(async (e) => {
@@ -152,14 +165,14 @@ export class GloveScene {
       if (src) await this.img(src).then((i) => pics.set(e.id, i)).catch(() => {});
     }));
     if (job !== this.job || this.dead) return;
-    for (const z of ZONES) {
-      const { cv, tex } = this.zones[z], c = cv.getContext("2d")!, S = cv.width;
-      c.clearRect(0, 0, S, S);
-      for (const e of d.els) if (e.zone === z) drawEl(c, S, e, pics.get(e.id));
+    for (const z of Object.keys(this.zones)) {
+      const { cv, tex } = this.zones[z], c = cv.getContext("2d")!, S = cv.width, H = cv.height;
+      c.clearRect(0, 0, S, H);
+      for (const e of d.els) if (e.zone === z) drawEl(c, S, H, e, pics.get(e.id));
       if (this.guide === z) {
         c.save(); c.setLineDash([S / 40, S / 60]); c.lineWidth = S / 200;
-        c.strokeStyle = "#fff"; c.strokeRect(S * 0.03, S * 0.03, S * 0.94, S * 0.94);
-        c.lineDashOffset = S / 60; c.strokeStyle = "#e6458c"; c.strokeRect(S * 0.03, S * 0.03, S * 0.94, S * 0.94); c.restore();
+        c.strokeStyle = "#fff"; c.strokeRect(S * 0.02, S * 0.02, S * 0.96, H - S * 0.04);
+        c.lineDashOffset = S / 60; c.strokeStyle = "#e6458c"; c.strokeRect(S * 0.02, S * 0.02, S * 0.96, H - S * 0.04); c.restore();
       }
       tex.needsUpdate = true;
     }
@@ -173,14 +186,15 @@ export class GloveScene {
     for (const h of hits) {
       const n = Object.entries(this.meshes).find(([, m]) => m === h.object)![0];
       if (n.startsWith("zone_")) {
-        const z = this.zones[n.slice(5) as Zone], S = z.cv.width;
-        if (h.uv && z.cv.getContext("2d")!.getImageData(h.uv.x * S, (1 - h.uv.y) * S, 1, 1).data[3] > 60) return this.opt.onPick?.(n.slice(5) as Zone);
+        const z = this.zones[n.slice(5) as Zone], S = z.cv.width, H = z.cv.height;
+        if (h.uv && z.cv.getContext("2d")!.getImageData(h.uv.x * S, (1 - h.uv.y) * H, 1, 1).data[3] > 60) return this.opt.onPick?.(n.slice(5), true);
         continue;
       }
       if (n === "core") continue;
+      if (!(n in this.def.parts) && n !== "eyelets" && n !== "placket") continue;
       const part = (n === "eyelets" || n === "placket" ? "laces" : n) as Part;
       this.flash(part);
-      return this.opt.onPick?.(part);
+      return this.opt.onPick?.(part, false);
     }
   }
 
@@ -197,19 +211,23 @@ export class GloveScene {
   }
 
   private place(v: View) {
-    const fit = this.cam.aspect < 0.95 ? 7.4 * (0.62 / Math.max(0.5, this.cam.aspect)) : 6.7;
-    return new THREE.Vector3(...DIR[v]).normalize().multiplyScalar(Math.min(9.8, Math.max(6.7, fit))).add(this.ctl?.target ?? new THREE.Vector3());
+    const [D] = this.def.cam, a = this.cam.aspect, wide = this.product === "gloves" ? 0.62 : this.product === "tracksuit" ? 0.6 : 0.98;
+    return new THREE.Vector3(...DIR[v]).normalize().multiplyScalar(Math.min(D * 1.48, D * Math.max(1, wide / a))).add(this.ctl?.target ?? new THREE.Vector3());
   }
   view(v: View) {
     const p = this.place(v);
     if (this.reduced) { this.cam.position.copy(p); this.ctl.update(); this.kick(); return; }
     this.fly = { p, from: this.cam.position.clone(), t0: performance.now() }; this.kick();
   }
+  /** Rustig ronddraaien tot de bezoeker het model zelf vastpakt. */
+  turntable(on: boolean) { this.spin = on && !this.reduced; this.last = 0; this.kick(); }
+  private last = 0;
   zoom(f: number) {
     const o = this.cam.position.clone().sub(this.ctl.target);
-    o.setLength(THREE.MathUtils.clamp(o.length() * f, 3.2, 10)); this.cam.position.copy(o.add(this.ctl.target)); this.ctl.update(); this.kick();
+    o.setLength(THREE.MathUtils.clamp(o.length() * f, this.ctl.minDistance, this.ctl.maxDistance)); this.cam.position.copy(o.add(this.ctl.target)); this.ctl.update(); this.kick();
   }
   rotate(dx: number, dy: number) {
+    this.spin = false;
     const s = new THREE.Spherical().setFromVector3(this.cam.position.clone().sub(this.ctl.target));
     s.theta += dx; s.phi = THREE.MathUtils.clamp(s.phi + dy, 0.1, 3.04);
     this.cam.position.setFromSpherical(s).add(this.ctl.target); this.ctl.update(); this.kick();
@@ -219,6 +237,7 @@ export class GloveScene {
   async snapshot(v: View, size = 640, bg: string | null = "#e9e7e0", type = "image/jpeg") {
     if (this.design) { const g = this.guide; this.guide = null; await this.drawZones(); this.guide = g; }
     const pos = this.cam.position.clone(), asp = this.cam.aspect, pr = this.r.getPixelRatio(), sz = this.r.getSize(new THREE.Vector2());
+    const spin = this.spin; this.spin = false;
     this.r.setPixelRatio(1); this.r.setSize(size, size, false); this.cam.aspect = 1; this.cam.updateProjectionMatrix();
     this.cam.position.copy(this.place(v)); this.cam.lookAt(this.ctl.target);
     this.scene.background = bg ? new THREE.Color(bg) : null;
@@ -227,6 +246,7 @@ export class GloveScene {
     this.scene.background = null; this.cam.aspect = asp; this.cam.updateProjectionMatrix(); this.cam.position.copy(pos);
     this.r.setPixelRatio(pr); this.r.setSize(sz.x, sz.y, false); this.ctl.update();
     this.r.render(this.scene, this.cam);
+    this.spin = spin; this.last = 0;
     if (this.guide) void this.drawZones();
     return url;
   }
@@ -249,24 +269,31 @@ export class GloveScene {
       this.cam.position.setFromSpherical(new THREE.Spherical(a.radius + (b.radius - a.radius) * k, a.phi + (b.phi - a.phi) * k, a.theta + dt * k)).add(T);
       if (t >= 1) this.fly = null; else this.kick();
     }
+    if (this.spin && !document.hidden) {
+      const now = performance.now(), dt = this.last ? Math.min(60, now - this.last) : 16; this.last = now;
+      this.cam.position.sub(this.ctl.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.00055).add(this.ctl.target); this.kick();
+    }
     this.ctl.update();
     this.r.render(this.scene, this.cam);
   };
   dispose() {
     this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.ctl.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
-    Object.values(this.zones).forEach((z) => z.tex.dispose()); this.scene.environment?.dispose(); this.r.dispose();
+    Object.values(this.zones).forEach((z) => z.tex.dispose()); this.scene.environment?.dispose(); this.r.dispose(); this.r.forceContextLoss();
   }
 }
 
-function drawEl(c: CanvasRenderingContext2D, S: number, e: El, pic?: HTMLImageElement) {
+function drawEl(c: CanvasRenderingContext2D, S: number, H: number, e: El, pic?: HTMLImageElement) {
   c.save();
-  c.translate(S * (0.5 + e.x), S * (0.5 - e.y)); c.rotate((-e.rot * Math.PI) / 180);
+  c.translate(S * (0.5 + e.x), H * (0.5 - e.y)); c.rotate((-e.rot * Math.PI) / 180);
   const w = S * e.scale; c.fillStyle = e.color;
-  if (e.kind === "logo") {
-    const [, , vw, vh] = LOGO.mark.vb.split(" ").map(Number), k = w / vw;
-    c.scale(k, k); c.translate(-vw / 2, -vh / 2); c.fill(new Path2D(LOGO.mark.d));
-  } else if (e.kind === "text" && e.text) {
+  const path = (k: "mark" | "word", width: number, dx = 0, dy = 0) => {
+    const [, , vw, vh] = LOGO[k].vb.split(" ").map(Number), q = width / vw;
+    c.save(); c.translate(dx, dy); c.scale(q, q); c.translate(-vw / 2, -vh / 2); c.fill(new Path2D(LOGO[k].d)); c.restore();
+  };
+  if (e.kind === "logo") path("mark", w);
+  else if (e.kind === "word") path("word", w);
+  else if (e.kind === "lockup") { path("mark", w * 0.27, -w * 0.365); path("word", w * 0.68, w * 0.16); } else if (e.kind === "text" && e.text) {
     c.font = `200px "${e.font}"`; c.textAlign = "center"; c.textBaseline = "middle";
     const m = c.measureText(e.text), k = Math.min(w / m.width, (S * 0.34 * Math.max(0.5, e.scale)) / 200);
     c.scale(k, k); c.fillText(e.text, 0, 0);

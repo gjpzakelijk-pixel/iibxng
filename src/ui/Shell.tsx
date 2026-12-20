@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { allItems, COLLECTIONS, MAIL, FREE_FROM, product } from "@/lib/catalog";
 import { money, LOCALES } from "@/lib/i18n";
-import { path } from "@/lib/routes";
+import { path, type Route } from "@/lib/routes";
 import { subtotal, unit, useStore, isFree, type CartLine } from "@/lib/store";
 import { Img, To, useGo, usePlatform, useT } from "./platform";
 import { LOGO } from "./logo";
+import { CUSTOM, sizeText } from "@/lib/design";
 
 export const Mark = ({ word }: { word?: boolean }) => (
   <span className="logo" role="img" aria-label="IIBXNG">
@@ -34,13 +35,13 @@ function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
 export function LineView({ line, edit = true }: { line: CartLine; edit?: boolean }) {
   const { qty } = useStore(), { t, l } = useT();
   const p = line.kind === "std" ? product(line.pid)! : null, v = line.kind === "std" ? p!.variants.find((x) => x.id === line.vid)! : null;
-  const name = line.kind === "std" ? p!.name : line.design.name || t.custom;
+  const name = line.kind === "std" ? p!.name : line.design.name || CUSTOM[line.design.product].one[l];
   return (
     <li className="line">
       <div className="line-img">{v ? <Img name={v.image} alt={`${name}, ${v.color[l]}`} /> : line.kind === "custom" && line.views.front ? <img src={line.views.front} alt={name} /> : <Mark />}</div>{/* eslint-disable-line @next/next/no-img-element */}
       <div className="line-tx">
         <strong>{name}</strong>
-        <span>{line.kind === "std" ? `${v!.color[l]}, ${line.size}` : `${t.lab}, ${line.design.oz} OZ`}</span>
+        <span>{line.kind === "std" ? `${v!.color[l]}, ${line.size}` : `${CUSTOM[line.design.product].one[l]}, ${sizeText(line.design, l)}`}</span>
         <span>{money(unit(line) * line.qty, l)}</span>
         {edit ? (
           <div className="line-act">
@@ -103,25 +104,37 @@ export function Shell({ children }: { children: ReactNode }) {
   const key = route.k === "product" ? `product-${route.id}` : JSON.stringify(route), col = (g: string) => COLLECTIONS.filter((c) => c.group === g), first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.getElementById("main")?.focus({ preventScroll: true }); }, [key]);
   const links = (cs: typeof COLLECTIONS, onClick?: () => void) => cs.map((c) => <li key={c.id}><To r={{ k: "col", id: c.id }} onClick={onClick} aria-current={route.k === "col" && route.id === c.id ? "page" : undefined}>{c.name[l]}</To></li>);
-  const pages = (onClick?: () => void) => (["gyms", "team", "about", "contact", "service", "mine"] as const).map((id) => <li key={id}><To r={{ k: "page", id }} onClick={onClick}>{t[id]}</To></li>);
+  const main: [Route, string, boolean][] = [
+    [{ k: "home" }, t.homeN, route.k === "home"],
+    [{ k: "page", id: "shop" }, t.shop, (route.k === "page" && route.id === "shop") || route.k === "product" || (route.k === "col" && route.id !== "limited")],
+    [{ k: "col", id: "limited" }, "Limited Editions", route.k === "col" && route.id === "limited"],
+    [{ k: "page", id: "mine" }, t.mine, route.k === "page" && route.id === "mine"],
+    [{ k: "page", id: "lab" }, t.customize, route.k === "lab" || (route.k === "page" && route.id === "lab")],
+    [{ k: "page", id: "about" }, t.about, route.k === "page" && route.id === "about"],
+  ];
+  const primary = main.map(([r, n, on], i) => <li key={n} className={i === 3 ? "my" : i === 0 ? "h" : undefined}><To r={r} aria-current={on ? "page" : undefined}>{i === 3 && <svg viewBox={LOGO.mark.vb} aria-hidden><path d={LOGO.mark.d} /></svg>}{n}{i === 3 && s.saved.length > 0 && <b aria-label={`(${s.saved.length})`}>{s.saved.length}</b>}</To></li>);
+  const pages = (onClick?: () => void) => (["gyms", "team", "about", "contact", "service"] as const).map((id) => <li key={id}><To r={{ k: "page", id }} onClick={onClick}>{t[id]}</To></li>);
   return (<>
     <a className="skiplink" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t.skip}</a>
     <p className="demo">{t.demo}</p>
     <header className="head"><div className="wrap">
       <To r={{ k: "home" }} aria-label="IIBXNG home"><Mark word /></To>
-      <nav className="nav" aria-label={t.menu}><ul>{links(col("main"))}<li><To r={{ k: "page", id: "lab" }} aria-current={route.k === "page" && route.id === "lab" ? "page" : undefined}>{t.lab}</To></li></ul></nav>
+      <nav className="nav" aria-label={t.menu}><ul>{primary}</ul></nav>
       <div className="tools"><Lang />
         <button className="icon" onClick={() => setFind(true)} aria-label={t.search}><Icon d={I.search} /></button>
         <button className="icon" onClick={() => s.setOpen(true)} aria-label={`${t.cart}, ${s.count} ${s.count === 1 ? t.item : t.items}`}><Icon d={I.bag} />{s.count > 0 && <b className="count">{s.count}</b>}</button>
         <button className="icon" onClick={() => setMenu(true)} aria-label={t.menu}><Icon d={I.menu} /></button>
       </div>
-    </div></header>
+    </div>
+      {/* Op mobiel staan dezelfde hoofdcategorieën direct onder het logo, niet achter het menu. */}
+      <nav className="strip" aria-label={t.shop}><ul>{primary}</ul></nav>
+    </header>
     <main id="main" tabIndex={-1} key={key}>{children}</main>
     <footer className="foot"><div className="wrap">
       <p className="slogan">Warriors Always Overcome A Mountain.</p>
       <div className="foot-g">
         <div><Mark word /><p>Premium boxing &amp; lifestyle, Rotterdam.</p><p><a href={`mailto:${MAIL}`}>{MAIL}</a></p></div>
-        <div><h2>{t.shop}</h2><ul>{links(col("main"))}</ul></div>
+        <div><h2>{t.shop}</h2><ul>{links(col("main"))}</ul><h2>{t.customize}</h2><ul><li><To r={{ k: "page", id: "mine" }}>{t.mine}</To></li><li><To r={{ k: "page", id: "lab" }}>{t.lab}</To></li></ul></div>
         <div><h2>Boxing</h2><ul>{links(col("boxing"))}</ul></div>
         <div><h2>Apparel</h2><ul>{links(col("apparel"))}</ul></div>
         <div><h2>IIBXNG</h2><ul>{pages()}<li><a href="https://instagram.com/iibxng_" rel="noopener">Instagram</a></li><li><a href="https://www.tiktok.com/@iibxng" rel="noopener">TikTok</a></li></ul></div>
@@ -131,8 +144,8 @@ export function Shell({ children }: { children: ReactNode }) {
     <Sheet open={menu} onClose={() => setMenu(false)} label={t.menu}>
       <SheetHead title={t.menu} onClose={() => setMenu(false)} />
       <nav className="sheet-body menu" aria-label={t.menu}>
-        <ul className="big"><li><To r={{ k: "page", id: "lab" }} onClick={() => setMenu(false)}>{t.lab}</To></li>{links(col("main"), () => setMenu(false))}</ul>
-        <ul>{links([...col("boxing"), ...col("apparel")], () => setMenu(false))}</ul><ul>{pages(() => setMenu(false))}</ul>
+        <ul className="big">{main.map(([r, n]) => <li key={n}><To r={r} onClick={() => setMenu(false)}>{n}</To></li>)}</ul>
+        <ul>{links([...col("main").filter((c) => c.id !== "limited"), ...col("boxing"), ...col("apparel")], () => setMenu(false))}</ul><ul>{pages(() => setMenu(false))}</ul>
       </nav>
     </Sheet>
     <Cart /><Search open={find} onClose={() => setFind(false)} />

@@ -68,7 +68,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const nid = id && cur.current.saved.some((x) => x.id === id) ? id : rid(), e: Saved = { id: nid, design: structuredClone(design), thumb, at: Date.now() };
       up((x) => ({ ...x, saved: [e, ...x.saved.filter((y) => y.id !== nid)].slice(0, 30) })); return nid;
     },
-    dup: (id) => up((x) => { const o = x.saved.find((y) => y.id === id); return o ? { ...x, saved: [{ ...structuredClone(o), id: rid(), at: Date.now(), design: { ...o.design, name: (o.design.name + " 2").slice(0, 40) } }, ...x.saved] } : x; }),
+    dup: (id) => up((x) => { const o = x.saved.find((y) => y.id === id); return o ? { ...x, saved: [{ ...structuredClone(o), id: rid(), at: Date.now() + 1, design: { ...o.design, name: (o.design.name + " 2").slice(0, 40) } }, ...x.saved] } : x; }),
     del: (id) => up((x) => ({ ...x, saved: x.saved.filter((y) => y.id !== id) })),
     place: (o) => {
       const id = "TEST-" + rid().toUpperCase();

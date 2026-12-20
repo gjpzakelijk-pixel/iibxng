@@ -10,7 +10,7 @@ export function NextHost() {
   const locale = (ok ? loc : "nl") as Locale, href = (p: string[], l: Locale) => "/" + [l, ...p].join("/");
   return <App platform={{
     locale, route: ok ? parse(parts, locale) : { k: "404" }, href, Link, go: (p, l) => router.push(href(p, l), { scroll: false }), asset: (p) => "/" + p, canPrint: true,
-    initialCode: () => new URLSearchParams(location.search).get("d"), shareUrl: (c) => `${location.origin}/${locale}/custom-lab?d=${c}`,
+    initialCode: () => new URLSearchParams(location.search).get("d"), shareUrl: (c) => `${location.origin}${location.pathname}?d=${c}`,
     save: async (name, b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   }} />;
 }

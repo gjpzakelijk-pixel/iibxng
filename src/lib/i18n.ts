@@ -1,7 +1,8 @@
 export const LOCALES = ["nl", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 const nl = {
-  shop: "Shop", lab: "Custom Lab", about: "Over IIBXNG", gyms: "Sportscholen", team: "Fight Team", contact: "Contact", service: "Klantenservice", menu: "Menu", close: "Sluiten", search: "Zoeken",
+  homeN: "Home", shopAll: "Alle producten", customize: "Customize", newD: "Nieuw ontwerp", look: "Bekijk in 360°", order: "In winkelwagen", on360: "Sleep om rond te kijken", allP: "Alle", openD: "Open ontwerp", delQ: "Ontwerp definitief verwijderen?", yes: "Ja, verwijderen", no: "Annuleren", changed: "Laatst bewaard", fixFirst: "Dit ontwerp is nog niet klaar om te bestellen. Open het en bekijk de opmerkingen bij Bestellen.", qty: "Je kunt het aantal in de winkelwagen aanpassen.",
+  shop: "Shop", lab: "Custom Lab", about: "Over ons", gyms: "Sportscholen", team: "Fight Team", contact: "Contact", service: "Klantenservice", menu: "Menu", close: "Sluiten", search: "Zoeken",
   searchPh: "Zoek op product of kleur", noHits: "Niets gevonden. Probeer een andere zoekterm.", cart: "Winkelwagen", emptyCart: "Je winkelwagen is nog leeg.", toShop: "Bekijk bokshandschoenen", mine: "Mijn ontwerpen", skip: "Naar inhoud",
   demo: "Demoversie: testbestellingen worden niet betaald, geproduceerd of verzonden.", shopBoxing: "Shop Boxing", design: "Ontwerp je handschoen", all: "Alles bekijken", items: "artikelen", item: "artikel",
   color: "Kleur", size: "Maat", weight: "Gewicht", type: "Type", stock: "Voorraad", inStock: "Op voorraad", soldOut: "Uitverkocht", sort: "Sorteren", filter: "Filters", reset: "Filters wissen", price: "Maximale prijs", sortRec: "Aanbevolen", sortLow: "Prijs oplopend", sortHigh: "Prijs aflopend", sortName: "Naam",
@@ -14,7 +15,8 @@ const nl = {
   notFound: "Deze pagina bestaat niet", home: "Naar de homepage", lang: "Taal", mail: "Mail", browserOnly: "In deze demo bewaard in je eigen browser, niet in een account.", edit: "Aanpassen", dup: "Dupliceren", del: "Verwijderen", noDesigns: "Je hebt nog geen ontwerpen opgeslagen.", start: "Begin een ontwerp", custom: "Custom handschoen", storageFail: "Opslaan lukt niet: de browseropslag is vol of uitgeschakeld.",
 };
 const en: typeof nl = {
-  shop: "Shop", lab: "Custom Lab", about: "About IIBXNG", gyms: "Gyms", team: "Fight Team", contact: "Contact", service: "Customer service", menu: "Menu", close: "Close", search: "Search",
+  homeN: "Home", shopAll: "All products", customize: "Customize", newD: "New design", look: "View in 360°", order: "Add to cart", on360: "Drag to look around", allP: "All", openD: "Open design", delQ: "Delete this design permanently?", yes: "Yes, delete", no: "Cancel", changed: "Last saved", fixFirst: "This design is not ready to order yet. Open it and check the notes under Order.", qty: "You can change the quantity in the cart.",
+  shop: "Shop", lab: "Custom Lab", about: "About us", gyms: "Gyms", team: "Fight Team", contact: "Contact", service: "Customer service", menu: "Menu", close: "Close", search: "Search",
   searchPh: "Search by product or colour", noHits: "Nothing found. Try another search term.", cart: "Cart", emptyCart: "Your cart is still empty.", toShop: "View boxing gloves", mine: "My designs", skip: "Skip to content",
   demo: "Demo version: test orders are not charged, produced or shipped.", shopBoxing: "Shop Boxing", design: "Design your glove", all: "View all", items: "items", item: "item",
   color: "Colour", size: "Size", weight: "Weight", type: "Type", stock: "Availability", inStock: "In stock", soldOut: "Sold out", sort: "Sort", filter: "Filters", reset: "Clear filters", price: "Maximum price", sortRec: "Recommended", sortLow: "Price, low to high", sortHigh: "Price, high to low", sortName: "Name",
